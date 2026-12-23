@@ -1,0 +1,12 @@
+.tools/
+**/bin/
+**/obj/
+.env
+TestResults/
+*.user
+.vs/
+artifacts/
+**/node_modules/
+frontend/dist/
+frontend/.vite/
+*.docx

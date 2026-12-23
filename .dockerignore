@@ -1,0 +1,7 @@
+.git
+.tools
+**/bin
+**/obj
+.env
+artifacts
+*.docx

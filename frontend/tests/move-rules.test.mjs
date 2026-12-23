@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {moveError,snapMinutes} from '../src/moveRules.ts';
+const period=(a,b)=>({startsAt:`2030-01-07T${a}:00Z`,endsAt:`2030-01-07T${b}:00Z`});
+const slot={id:'s',status:'planned',vehicleId:'v',works:[{workTypeId:'w'}],...period('09:00','10:00')};
+const item={kind:'slot',postId:'a',value:slot};
+const catalog={timeZone:'Europe/Moscow',capabilities:[{postId:'a',workTypeId:'w'},{postId:'b',workTypeId:'w'}]};
+const row=id=>({id,isActive:true,slots:[],blocks:[],workingIntervals:[period('08:00','20:00')]});
+const schedule=()=>({posts:[{...row('a'),slots:[slot]},row('b')]});
+const check=(target,s=schedule(),i=item,admin=true)=>moveError(i,target,s,catalog,false,admin);
+test('snaps to quarter hour and permits original position',()=>{assert.equal(snapMinutes(489),495);assert.equal(check({postId:'a',...period('09:00','10:00')}),null)});
+test('adjacent intervals are allowed but overlap is rejected',()=>{const s=schedule();s.posts[1].slots=[{...slot,id:'other',vehicleId:'other',...period('11:00','12:00')}];assert.equal(check({postId:'b',...period('10:00','11:00')},s),null);assert.ok(check({postId:'b',...period('10:15','11:15')},s))});
+test('same vehicle on a different post blocks move',()=>{const s=schedule();s.posts[1].slots=[{...slot,id:'other',...period('13:00','14:00')}];assert.ok(check({postId:'a',...period('13:00','14:00')},s))});
+test('work hours and capabilities are enforced',()=>{assert.ok(check({postId:'a',...period('19:30','20:30')}));const s=schedule();s.posts.push(row('unsupported'));assert.ok(check({postId:'unsupported',...period('10:00','11:00')},s))});
+test('block move requires admin and ignores its original interval',()=>{const block={id:'block',...period('10:00','11:00')};const i={kind:'block',postId:'a',value:block};const s=schedule();s.posts[0].blocks=[block];const t={postId:'a',...period('10:00','11:00')};assert.equal(check(t,s,i),null);assert.ok(check(t,s,i,false))});
